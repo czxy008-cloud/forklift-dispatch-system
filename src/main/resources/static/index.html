@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>叉车调度与维保管理系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-header">
+    <h1>🏭 叉车调度与维保管理系统</h1>
+    <div class="header-actions">
+        <button class="btn btn-outline" onclick="location.href='/index.html?section=qr'" style="color:#fff;border-color:rgba(255,255,255,0.5)">📱 扫码查询</button>
+    </div>
+</div>
+
+<div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('dashboard')">实时看板</button>
+    <button class="nav-tab" onclick="switchTab('dispatch')">智能调度</button>
+    <button class="nav-tab" onclick="switchTab('maintenance')">维保管理</button>
+    <button class="nav-tab" onclick="switchTab('qr')">扫码查询</button>
+</div>
+
+<div class="page-content">
+
+    <!-- ========== 实时看板 ========== -->
+    <div id="section-dashboard" class="page-section active">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">叉车总数</div>
+                <div class="stat-value" id="stat-total">0</div>
+            </div>
+            <div class="stat-card success">
+                <div class="stat-label">空闲</div>
+                <div class="stat-value" id="stat-idle">0</div>
+            </div>
+            <div class="stat-card info">
+                <div class="stat-label">作业中</div>
+                <div class="stat-value" id="stat-working">0</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-label">维修中</div>
+                <div class="stat-value" id="stat-maintenance">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">待接单任务</div>
+                <div class="stat-value" id="stat-pending-tasks">0</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-label">待处理工单</div>
+                <div class="stat-value" id="stat-pending-orders">0</div>
+            </div>
+            <div class="stat-card danger">
+                <div class="stat-label">低电量/油量</div>
+                <div class="stat-value" id="stat-low-energy">0</div>
+            </div>
+            <div class="stat-card danger">
+                <div class="stat-label">保养超期</div>
+                <div class="stat-value" id="stat-overdue">0</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>叉车状态一览</h3>
+                <button class="btn btn-sm btn-outline" onclick="loadDashboard();loadForkliftBoard()">刷新</button>
+            </div>
+            <div class="card-body">
+                <div id="forklift-board" class="forklift-grid">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 智能调度 ========== -->
+    <div id="section-dispatch" class="page-section">
+        <div class="card">
+            <div class="card-header">
+                <h3>调度任务管理</h3>
+                <div class="filter-bar">
+                    <select id="task-status-filter" onchange="filterTasks()">
+                        <option value="">全部状态</option>
+                        <option value="PENDING">待接单</option>
+                        <option value="ACCEPTED">已接单</option>
+                        <option value="IN_PROGRESS">进行中</option>
+                        <option value="COMPLETED">已完成</option>
+                        <option value="CANCELLED">已取消</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="showCreateTaskModal()">+ 发布任务</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="recommend-result"></div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>任务编号</th><th>起始位置</th><th>目标位置</th><th>货物</th><th>重量</th>
+                            <th>优先级</th><th>状态</th><th>接单时间</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="task-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 维保管理 ========== -->
+    <div id="section-maintenance" class="page-section">
+        <div class="card">
+            <div class="card-header">
+                <h3>维保工单管理</h3>
+                <div class="filter-bar">
+                    <select id="order-status-filter" onchange="filterOrders()">
+                        <option value="">全部状态</option>
+                        <option value="PENDING">待处理</option>
+                        <option value="IN_PROGRESS">进行中</option>
+                        <option value="PENDING_REVIEW">待审核</option>
+                        <option value="COMPLETED">已完成</option>
+                        <option value="CANCELLED">已取消</option>
+                    </select>
+                    <button class="btn btn-warning" onclick="manualTriggerMaintenance()">🔍 检查保养提醒</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>工单编号</th><th>叉车</th><th>类型</th><th>触发原因</th><th>状态</th>
+                            <th>维修前照片</th><th>维修后照片</th><th>配件清单</th><th>完成时间</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="order-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 扫码查询 ========== -->
+    <div id="section-qr" class="page-section">
+        <div class="card">
+            <div class="card-header">
+                <h3>扫码查询车辆详情</h3>
+            </div>
+            <div class="card-body">
+                <div class="form-row" style="margin-bottom:20px">
+                    <div class="form-group">
+                        <label>输入二维码标识或扫描二维码</label>
+                        <div style="display:flex;gap:8px">
+                            <input type="text" id="qr-input" placeholder="如 QR-FC-001" style="flex:1">
+                            <button class="btn btn-primary" onclick="scanQrCode()">查询</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="qr-result"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 叉车详情弹窗 -->
+<div class="modal-overlay" id="detail-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>叉车详情</h3>
+            <button class="modal-close" onclick="closeModal('detail-modal')">&times;</button>
+        </div>
+        <div class="modal-body" id="detail-content"></div>
+    </div>
+</div>
+
+<!-- 创建任务弹窗 -->
+<div class="modal-overlay" id="create-task-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>发布搬运任务</h3>
+            <button class="modal-close" onclick="closeModal('create-task-modal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="task-form" onsubmit="event.preventDefault();createTask()">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>起始位置 *</label>
+                        <input type="text" id="tf-from" placeholder="如 A区-1号月台" required>
+                    </div>
+                    <div class="form-group">
+                        <label>目标位置 *</label>
+                        <input type="text" id="tf-to" placeholder="如 B区-3号库" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>货物描述</label>
+                        <input type="text" id="tf-cargo" placeholder="如 钢材卷板">
+                    </div>
+                    <div class="form-group">
+                        <label>货物重量(kg)</label>
+                        <input type="number" id="tf-weight" placeholder="如 3000">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>优先级</label>
+                    <select id="tf-priority">
+                        <option value="NORMAL">普通</option>
+                        <option value="URGENT">紧急</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%">发布任务并获取推荐</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 接单弹窗 -->
+<div class="modal-overlay" id="accept-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>接单</h3>
+            <button class="modal-close" onclick="closeModal('accept-modal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="accept-task-id">
+            <div class="form-group">
+                <label>选择驾驶员 *</label>
+                <select id="accept-driver"></select>
+            </div>
+            <div class="form-group">
+                <label>选择叉车 *</label>
+                <select id="accept-forklift"></select>
+            </div>
+            <button class="btn btn-primary" style="width:100%" onclick="acceptTask()">确认接单</button>
+        </div>
+    </div>
+</div>
+
+<!-- 结单弹窗 -->
+<div class="modal-overlay" id="complete-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>维保工单结单</h3>
+            <button class="modal-close" onclick="closeModal('complete-modal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="complete-form" onsubmit="event.preventDefault();completeOrder()">
+                <input type="hidden" id="complete-order-id">
+                <div class="form-group">
+                    <label>维修后照片 (JSON, 必填) *</label>
+                    <textarea id="cf-after-photos" rows="3" placeholder='[{"url":"/uploads/after/1.jpg","name":"更换后整机"},{"url":"/uploads/after/2.jpg","name":"新配件特写"}]' required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>更换配件清单 (JSON, 必填) *</label>
+                    <textarea id="cf-parts" rows="3" placeholder='[{"name":"机油滤芯","quantity":1,"spec":"OC-510型号"},{"name":"液压油","quantity":2,"spec":"46号 18L"}]' required></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>维保人员</label>
+                        <input type="text" id="cf-person" placeholder="如 刘师傅">
+                    </div>
+                    <div class="form-group">
+                        <label>维保费用(元)</label>
+                        <input type="number" id="cf-cost" step="0.01" placeholder="如 1280.00">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success" style="width:100%">确认结单</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 工单详情弹窗 -->
+<div class="modal-overlay" id="order-detail-modal">
+    <div class="modal" style="width:640px">
+        <div class="modal-header">
+            <h3>工单详情</h3>
+            <button class="modal-close" onclick="closeModal('order-detail-modal')">&times;</button>
+        </div>
+        <div class="modal-body" id="order-detail-content"></div>
+    </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script src="/js/dashboard.js"></script>
+<script src="/js/dispatch.js"></script>
+<script src="/js/maintenance.js"></script>
+<script src="/js/qrscan.js"></script>
+<script>
+    function switchTab(name) {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('section-' + name).classList.add('active');
+
+        if (name === 'dashboard') { loadDashboard(); loadForkliftBoard(); }
+        if (name === 'dispatch') { loadDispatchTasks(); }
+        if (name === 'maintenance') { loadMaintenanceOrders(); }
+    }
+
+    async function manualTriggerMaintenance() {
+        const result = await request('/maintenance/check-trigger', { method: 'POST' });
+        if (result !== null) {
+            showToast('保养检查完成，已触发需要保养的工单');
+            loadMaintenanceOrders();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const section = params.get('section') || 'dashboard';
+        const tabs = document.querySelectorAll('.nav-tab');
+        const tabMap = ['dashboard', 'dispatch', 'maintenance', 'qr'];
+        const idx = tabMap.indexOf(section);
+        if (idx >= 0) {
+            tabs.forEach(t => t.classList.remove('active'));
+            tabs[idx].classList.add('active');
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('section-' + section).classList.add('active');
+        }
+
+        loadDashboard();
+        loadForkliftBoard();
+    });
+</script>
+
+</body>
+</html>
